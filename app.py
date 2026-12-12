@@ -55,7 +55,7 @@ if tombol_cari:
                 with st.spinner(f"Mencari informasi publik '{nama_input}'..."):
                     hasil_web = cari_info_nama_serper(nama_input.strip(), SERPER_KEY)
 
-               with col2:
+         with col2:
             if nama_input.strip() or hasil_sosmed or hasil_foto:
                 st.subheader("📋 Ringkasan Jejak Publik")
                 with st.container(border=True):
