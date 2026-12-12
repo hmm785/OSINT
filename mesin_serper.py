@@ -162,3 +162,29 @@ def rangkum_profil_publik(nama, daftar_web, daftar_sosmed, daftar_foto, groq_key
     )
     pilihan = next(iter(chat.choices))
     return pilihan.message.content
+
+def cari_gambar_profil(nama_atau_username, serper_key):
+    """Mencari foto profil publik yang terindeks berdasarkan nama atau username."""
+    url_images = "https://" + "google." + "serper.dev/images"
+    res = requests.post(
+        url_images,
+        headers={
+            "X-API-KEY": serper_key,
+            "Content-Type": "application/json"
+        },
+        json={"q": f'"{nama_atau_username}" (tiktok OR instagram OR linkedin)', "gl": "id"},
+        timeout=15
+    )
+    if res.status_code != 200:
+        return []
+    
+    data = res.json()
+    gambar_ditemukan = []
+    for item in data.get("images", [])[:6]:
+        gambar_ditemukan.append({
+            "judul": item.get("title", ""),
+            "link_halaman": item.get("link", ""),
+            "url_gambar": item.get("imageUrl", "")
+        })
+    return gambar_ditemukan
+
