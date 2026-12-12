@@ -62,7 +62,7 @@ def cari_foto_serper(image_url, serper_key):
     if not serper_key:
         raise ValueError("SERPER_API_KEY belum dipasang di menu Secrets Streamlit Cloud!")
         
-    url_lens = "https://serper.dev" + "/lens"
+    url_lens = "https://" + "google." + "serper.dev/lens"
     res = requests.post(
         url_lens,
         headers={
@@ -90,7 +90,7 @@ def cari_info_nama_serper(nama_lengkap, serper_key):
     if not serper_key:
         raise ValueError("SERPER_API_KEY belum dipasang di menu Secrets Streamlit Cloud!")
         
-    url_search = "https://serper.dev" + "/search"
+    url_search = "https://" + "google." + "serper.dev/search"
     res = requests.post(
         url_search,
         headers={
