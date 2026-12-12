@@ -1,73 +1,113 @@
+import os
+import base64
 import requests
-from concurrent.futures import ThreadPoolExecutor
+from groq import Groq
 
-PLATFORM_UTAMA = {
-    "Instagram": "https://instagram.com{}/",
-    "TikTok": "https://tiktok.com@{}",
-    "Threads": "https://threads.net@{}",
-    "X (Twitter)": "https://x.com{}",
-    "YouTube": "https://youtube.com@{}",
-    "GitHub": "https://github.com{}",
-    "Telegram": "https://t.me{}",
-    "LinkedIn": "https://linkedin.com{}/",
-    "Pinterest": "https://pinterest.com{}/",
-    "Reddit": "https://reddit.com{}/",
-    "Medium": "https://medium.com@{}",
-    "Linktree": "https://linktr.ee{}",
-    "Behance": "https://behance.net{}",
-    "Spotify": "https://spotify.com{}",
-    "Twitch": "https://twitch.tv{}",
-    "Steam": "https://steamcommunity.com{}",
-    "Wattpad": "https://wattpad.com{}",
-}
+def upload_gambar_sementara(file_bytes, nama_file):
+    imgbb_key = os.environ.get("IMGBB_API_KEY", "").strip()
+    if not imgbb_key:
+        raise ValueError("IMGBB_API_KEY belum dipasang di menu Secrets Streamlit Cloud!")
 
-def buat_variasi_username(username_dasar):
-    u = username_dasar.replace("@", "").strip().lower()
-    if not u:
+    url_imgbb = "".join(["https://", "api.", "imgbb.", "com/1/upload"])
+    gambar_base64 = base64.b64encode(file_bytes).decode("utf-8")
+
+    res = requests.post(
+        url_imgbb,
+        data={"key": imgbb_key, "image": gambar_base64, "expiration": 600},
+        timeout=20
+    )
+    if res.status_code == 200:
+        url_publik = res.json().get("data", {}).get("url")
+        if url_publik:
+            return url_publik
+
+    raise ValueError(f"Gagal upload ke ImgBB (Kode {res.status_code}): {res.text[:150]}")
+
+def cari_foto_serper(image_url, serper_key):
+    if not serper_key:
+        raise ValueError("SERPER_API_KEY belum dipasang di Secrets!")
+    url_lens = "".join(["https://", "google.", "serper.", "dev/lens"])
+    res = requests.post(
+        url_lens,
+        headers={"X-API-KEY": serper_key, "Content-Type": "application/json"},
+        json={"url": image_url},
+        timeout=15
+    )
+    if res.status_code != 200:
         return []
-    kandidat = [
-        u,
-        f"{u}_",
-        f"_{u}",
-        f"{u}.id",
-        f"{u}01",
-        f"its{u}",
-        f"{u}official"
+    return [
+        {"judul": item.get("title", "Tanpa Judul"), "link": item.get("link", ""), "sumber": item.get("source", "")}
+        for item in res.json().get("organic", [])[:10]
     ]
-    return list(dict.fromkeys(kandidat))
 
-def cek_satu_url(nama_platform, username_varian, url):
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-    }
-    try:
-        res = requests.get(url, headers=headers, timeout=5, allow_redirects=True)
-        teks = res.text.lower()
-        indikator_kosong = [
-            "page not found", "isn't available", "user not found",
-            "sorry, this page", "couldn't find this account", "404 not found"
-        ]
-        if res.status_code == 200 and not any(k in teks for k in indikator_kosong):
-            return {"platform": nama_platform, "username": username_varian, "url": url}
-    except Exception:
-        pass
-    return None
+def jalankan_google_dorking(nama, username, serper_key):
+    if not serper_key:
+        raise ValueError("SERPER_API_KEY belum dipasang di Secrets!")
 
-def lacak_username(username_dasar, pakai_variasi=True):
-    daftar_varian = buat_variasi_username(username_dasar) if pakai_variasi else [username_dasar.replace("@", "").strip()]
-    tugas = []
-    for varian in daftar_varian:
-        for nama, template in PLATFORM_UTAMA.items():
-            # Untuk varian tambahan, fokuskan ke sosmed populer agar pemindaian tetap cepat
-            if varian != daftar_varian[0] and nama not in ("Instagram", "TikTok", "Threads", "X (Twitter)", "YouTube", "Telegram"):
-                continue
-            tugas.append((nama, varian, template.format(varian)))
+    url_search = "".join(["https://", "google.", "serper.", "dev/search"])
+    url_images = "".join(["https://", "google.", "serper.", "dev/images"])
+    headers = {"X-API-KEY": serper_key, "Content-Type": "application/json"}
 
-    hasil_ditemukan = []
-    with ThreadPoolExecutor(max_workers=15) as executor:
-        futures = [executor.submit(cek_satu_url, n, v, u) for n, v, u in tugas]
-        for f in futures:
-            res = f.result()
-            if res:
-                hasil_ditemukan.append(res)
-    return hasil_ditemukan
+    daftar_query = []
+    if username:
+        u_bersih = username.replace("@", "").strip()
+        daftar_query.append(f'site:https://tiktok.com@{u_bersih} OR site:https://instagram.com{u_bersih} OR "{u_bersih}"')
+    if nama:
+        daftar_query.append(f'"{nama}" (site:tiktok.com OR site:instagram.com OR site:linkedin.com OR site:x.com)')
+
+    q_sosmed = " OR ".join(daftar_query)
+    res_sosmed = requests.post(url_search, headers=headers, json={"q": q_sosmed, "gl": "id", "hl": "id"}, timeout=15)
+    hasil_dork_sosmed = [
+        {"judul": i.get("title", ""), "link": i.get("link", ""), "cuplikan": i.get("snippet", "")}
+        for i in (res_sosmed.json().get("organic", [])[:10] if res_sosmed.status_code == 200 else [])
+    ]
+
+    kata_kunci = f'"{nama}"' if nama else f'"{username}"'
+    q_web = f'{kata_kunci} -site:tiktok.com -site:instagram.com'
+    res_web = requests.post(url_search, headers=headers, json={"q": q_web, "gl": "id", "hl": "id"}, timeout=15)
+    hasil_web = [
+        {"judul": i.get("title", ""), "link": i.get("link", ""), "cuplikan": i.get("snippet", "")}
+        for i in (res_web.json().get("organic", [])[:8] if res_web.status_code == 200 else [])
+    ]
+
+    res_img = requests.post(url_images, headers=headers, json={"q": f'{kata_kunci} tiktok OR instagram', "gl": "id"}, timeout=15)
+    hasil_gambar = [
+        {"judul": i.get("title", ""), "link": i.get("link", ""), "img": i.get("imageUrl", "")}
+        for i in (res_img.json().get("images", [])[:6] if res_img.status_code == 200 else [])
+    ]
+
+    return hasil_dork_sosmed, hasil_web, hasil_gambar
+
+def rangkum_profil_publik(target, sosmed_langsung, dork_sosmed, web_umum, hasil_lens, groq_key):
+    if not groq_key:
+        return "GROQ_API_KEY belum dipasang di Secrets."
+    if not any([sosmed_langsung, dork_sosmed, web_umum, hasil_lens]):
+        return "Tidak ditemukan cukup data publik untuk dianalisis."
+
+    client = Groq(api_key=groq_key, timeout=15.0)
+    laporan = f"Target Analisis: {target}\n\n"
+    if sosmed_langsung:
+        laporan += "Akun Username Ditemukan Langsung:\n" + "\n".join([f"- {s['platform']} (@{s['username']}): {s['url']}" for s in sosmed_langsung]) + "\n\n"
+    if dork_sosmed:
+        laporan += "Profil Sosmed Terindeks Google:\n" + "\n".join([f"- {d['judul']} ({d['link']}): {d['cuplikan']}" for d in dork_sosmed]) + "\n\n"
+    if web_umum:
+        laporan += "Jejak Web & Berita:\n" + "\n".join([f"- {w['judul']} ({w['link']}): {w['cuplikan']}" for w in web_umum]) + "\n\n"
+    if hasil_lens:
+        laporan += "Kecocokan Foto (Lens):\n" + "\n".join([f"- {f['judul']} ({f['sumber']}): {f['link']}" for f in hasil_lens])
+
+    prompt = f"""
+    Bertindaklah sebagai analis OSINT profesional. Susun laporan ringkasan jejak digital publik secara objektif dalam Bahasa Indonesia berdasarkan data berikut (jangan mengarang di luar data):
+    - **🎯 Ringkasan Identitas Publik:**
+    - **📱 Akun Media Sosial Terdeteksi:**
+    - **🌐 Jejak Web, Berita & Portofolio:**
+    - **📸 Analisis Kecocokan Visual:**
+
+    Data Temuan:
+    {laporan[:14000]}
+    """
+    chat = client.chat.completions.create(
+        messages=[{"role": "user", "content": prompt}],
+        model="openai/gpt-oss-120b",
+    )
+    pilihan = next(iter(chat.choices))
+    return pilihan.message.content
