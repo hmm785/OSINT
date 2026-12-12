@@ -85,19 +85,27 @@ def cari_foto_serper(image_url, serper_key):
         })
     return hasil_cocok
 
-def cari_info_nama_serper(nama_lengkap, serper_key):
-    """Mencari informasi publik tentang nama di Google Search via Serper."""
+def cari_info_nama_serper(nama_lengkap, serper_key, username=""):
+    """Mencari profil publik di media sosial & web secara spesifik (menggunakan operator site:)."""
     if not serper_key:
         raise ValueError("SERPER_API_KEY belum dipasang di menu Secrets Streamlit Cloud!")
         
     url_search = "https://" + "google." + "serper.dev/search"
+    
+    # Buat query spesifik menargetkan TikTok, Instagram, LinkedIn, X, & Facebook
+    target = f'"{nama_lengkap}"' if nama_lengkap else f'"{username}"'
+    if nama_lengkap and username:
+        target = f'("{nama_lengkap}" OR "{username}")'
+        
+    query_spesifik = f'{target} (site:tiktok.com OR site:instagram.com OR site:linkedin.com OR site:facebook.com OR site:x.com)'
+    
     res = requests.post(
         url_search,
         headers={
             "X-API-KEY": serper_key,
             "Content-Type": "application/json"
         },
-        json={"q": nama_lengkap, "gl": "id", "hl": "id"},
+        json={"q": query_spesifik, "gl": "id", "hl": "id"},
         timeout=15
     )
     if res.status_code != 200:
