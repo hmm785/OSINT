@@ -9,7 +9,7 @@ def upload_gambar_sementara(file_bytes, nama_file):
     if not imgbb_key:
         raise ValueError("IMGBB_API_KEY belum dipasang di menu Secrets Streamlit Cloud!")
 
-    url_imgbb = "https://" + "https://imgbb.com" + "/1/upload"
+    url_imgbb = "".join(["https://", "api.", "imgbb.", "com/1/upload"])
     gambar_base64 = base64.b64encode(file_bytes).decode("utf-8")
 
     res = requests.post(
