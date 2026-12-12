@@ -55,16 +55,16 @@ if tombol_cari:
                 with st.spinner(f"Mencari informasi publik '{nama_input}'..."):
                     hasil_web = cari_info_nama_serper(nama_input.strip(), SERPER_KEY)
 
-        with col2:
-            # 1. Ringkasan Profil (jika ada nama atau sosmed)
-            if nama_input.strip() or hasil_sosmed:
+               with col2:
+            if nama_input.strip() or hasil_sosmed or hasil_foto:
                 st.subheader("📋 Ringkasan Jejak Publik")
                 with st.container(border=True):
                     with st.spinner("Menyusun laporan profil..."):
                         ringkasan = rangkum_profil_publik(
-                            nama_input or username_input, hasil_web, hasil_sosmed, GROQ_KEY
+                            nama_input or username_input, hasil_web, hasil_sosmed, hasil_foto, GROQ_KEY
                         )
                     st.markdown(ringkasan)
+
 
             # 2. Hasil Akun Media Sosial
             if hasil_sosmed:
