@@ -4,12 +4,28 @@ from concurrent.futures import ThreadPoolExecutor
 PLATFORM_SOSMED = {
     "Instagram": "https://instagram.com{}/",
     "TikTok": "https://tiktok.com@{}",
+    "Threads": "https://threads.net@{}",
     "X (Twitter)": "https://x.com{}",
-    "GitHub": "https://github.com{}",
     "YouTube": "https://youtube.com@{}",
+    "GitHub": "https://github.com{}",
+    "Telegram": "https://t.me{}",
+    "LinkedIn": "https://linkedin.com{}/",
     "Pinterest": "https://pinterest.com{}/",
     "Reddit": "https://reddit.com{}/",
     "Medium": "https://medium.com@{}",
+    "Linktree": "https://linktr.ee{}",
+    "Behance": "https://behance.net{}",
+    "Dribbble": "https://dribbble.com{}",
+    "SoundCloud": "https://soundcloud.com{}",
+    "Spotify": "https://spotify.com{}",
+    "Twitch": "https://twitch.tv{}",
+    "Steam": "https://steamcommunity.com{}",
+    "Wattpad": "https://wattpad.com{}",
+    "DeviantArt": "https://deviantart.com{}",
+    "About.me": "https://about.me{}",
+    "GitLab": "https://gitlab.com{}",
+    "Vimeo": "https://vimeo.com{}",
+    "Flickr": "https://flickr.com{}/",
 }
 
 def cek_satu_platform(nama_platform, url_template, username):
@@ -19,8 +35,12 @@ def cek_satu_platform(nama_platform, url_template, username):
     }
     try:
         res = requests.get(url, headers=headers, timeout=6, allow_redirects=True)
-        # Cek apakah halaman profil publik ditemukan
-        if res.status_code == 200 and "Page Not Found" not in res.text and "Isn't Available" not in res.text:
+        teks_rendah = res.text.lower()
+        indikator_kosong = [
+            "page not found", "isn't available", "user not found",
+            "sorry, this page", "couldn't find this account", "404 not found"
+        ]
+        if res.status_code == 200 and not any(kata in teks_rendah for kata in indikator_kosong):
             return (nama_platform, url, True)
     except Exception:
         pass
@@ -28,7 +48,7 @@ def cek_satu_platform(nama_platform, url_template, username):
 
 def lacak_username(username):
     hasil_ditemukan = []
-    with ThreadPoolExecutor(max_workers=8) as executor:
+    with ThreadPoolExecutor(max_workers=12) as executor:
         futures = [
             executor.submit(cek_satu_platform, nama, link, username)
             for nama, link in PLATFORM_SOSMED.items()
@@ -38,14 +58,3 @@ def lacak_username(username):
             if ada:
                 hasil_ditemukan.append({"platform": platform, "url": url})
     return hasil_ditemukan
-
-# --- TES CEPAT ---
-if __name__ == "__main__":
-    user = input("Masukkan username yang mau dicek (tanpa @): ").strip()
-    print(f"\n⏳ Memindai jejak publik '{user}' di berbagai platform...")
-    akun = lacak_username(user)
-    if akun:
-        for item in akun:
-            print(f"✅ Ditemukan di {item['platform']}: {item['url']}")
-    else:
-        print("❌ Tidak ditemukan akun publik dengan username tersebut.")
