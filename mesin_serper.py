@@ -2,15 +2,16 @@ import requests
 from groq import Groq
 
 def upload_gambar_sementara(file_bytes, nama_file):
-    """Mengunggah foto sementara ke 3 server cadangan agar mendapat URL publik untuk Google Lens."""
+    """Mengunggah foto sementara ke server hosting gambar publik dengan URL anti-terpotong."""
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
     
-    # Jalur 1: uguu.se
+    # Jalur 1: uguu.se/upload
     try:
+        url_uguu = "https://uguu.se" + "/upload"
         res1 = requests.post(
-            "https://uguu.se",
+            url_uguu,
             files={"files[]": (nama_file, file_bytes)},
             headers=headers,
             timeout=15
@@ -23,10 +24,11 @@ def upload_gambar_sementara(file_bytes, nama_file):
     except Exception:
         pass
 
-    # Jalur 2: catbox.moe
+    # Jalur 2: catbox.moe/user/api.php
     try:
+        url_catbox = "https://catbox.moe" + "/user/api.php"
         res2 = requests.post(
-            "https://catbox.moe",
+            url_catbox,
             data={"reqtype": "fileupload"},
             files={"fileToUpload": (nama_file, file_bytes)},
             headers=headers,
@@ -37,10 +39,11 @@ def upload_gambar_sementara(file_bytes, nama_file):
     except Exception:
         pass
 
-    # Jalur 3: tmpfiles.org
+    # Jalur 3: tmpfiles.org/api/v1/upload
     try:
+        url_tmp = "https://tmpfiles.org" + "/api/v1/upload"
         res3 = requests.post(
-            "https://tmpfiles.org",
+            url_tmp,
             files={"file": (nama_file, file_bytes)},
             headers=headers,
             timeout=15
@@ -59,8 +62,9 @@ def cari_foto_serper(image_url, serper_key):
     if not serper_key:
         raise ValueError("SERPER_API_KEY belum dipasang di menu Secrets Streamlit Cloud!")
         
+    url_lens = "https://serper.dev" + "/lens"
     res = requests.post(
-        "https://serper.dev",
+        url_lens,
         headers={
             "X-API-KEY": serper_key,
             "Content-Type": "application/json"
@@ -86,8 +90,9 @@ def cari_info_nama_serper(nama_lengkap, serper_key):
     if not serper_key:
         raise ValueError("SERPER_API_KEY belum dipasang di menu Secrets Streamlit Cloud!")
         
+    url_search = "https://serper.dev" + "/search"
     res = requests.post(
-        "https://serper.dev",
+        url_search,
         headers={
             "X-API-KEY": serper_key,
             "Content-Type": "application/json"
