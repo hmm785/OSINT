@@ -22,21 +22,22 @@ section[data-testid="stSidebar"] { background: #0c0c0f; border-right: 1px solid 
     box-shadow: 0 0 20px rgba(255, 214, 0, 0.45);
 }
 .stButton > button[kind="primary"]:hover { background: #FFE838; box-shadow: 0 0 30px rgba(255, 214, 0, 0.8); }
-.hero-osint { font-size: 2.6rem; font-weight: 900; color: #FFD600; text-shadow: 0 0 25px rgba(255, 214, 0, 0.45); margin-bottom: 0; }
+.hero-osint { font-size: 2.5rem; font-weight: 900; color: #FFD600; text-shadow: 0 0 25px rgba(255, 214, 0, 0.45); margin-bottom: 0; }
 </style>
 """, unsafe_allow_html=True)
 
 st.markdown("<div class='hero-osint'>🕵️ OSINT Digital Footprint Pro</div>", unsafe_allow_html=True)
-st.caption("Pemindaian terpadu 25+ platform media sosial, Google Dorking otomatis, Reverse Image Search, dan analisis profil publik.")
+st.caption("Pemindaian terpadu variasi username media sosial, Google Dorking otomatis, Reverse Image Search, & pintasan Yandex Visual.")
 
 with st.sidebar:
     st.markdown("<h3 style='color:#FFD600;'>🎯 Parameter Target</h3>", unsafe_allow_html=True)
     nama_input = st.text_input("Nama Lengkap:", placeholder="Contoh: Budi Santoso")
-    username_input = st.text_input("Username (tanpa @):", placeholder="Contoh: budisantoso")
+    username_input = st.text_input("Username Dasar (tanpa @):", placeholder="Contoh: budisantoso")
+    cek_variasi = st.checkbox("Aktifkan pemindaian variasi username (_, .id, 01)", value=True)
     foto_upload = st.file_uploader("Upload Foto Publik:", type=["jpg", "jpeg", "png"])
     st.divider()
     tombol_cari = st.button("⚡ Mulai Pemindaian Total", type="primary", use_container_width=True)
-    st.info("⚖️ **Etika Penggunaan:** Gunakan hanya untuk audit jejak digital pribadi atau riset informasi publik yang sah.")
+    st.info("⚖️ Gunakan hanya untuk mengecek jejak digital pribadi atau riset publik yang sah.")
 
 if tombol_cari:
     if not foto_upload and not nama_input.strip() and not username_input.strip():
@@ -48,13 +49,14 @@ if tombol_cari:
     web_umum = []
     galeri_gambar = []
     hasil_lens = []
+    url_foto_publik = ""
 
     if username_input.strip():
-        with st.spinner(f"🔍 Memindai username '{username_input}' di 24 platform..."):
-            sosmed_langsung = lacak_username(username_input.strip())
+        with st.spinner(f"🔍 Memindai '{username_input}' & variasinya di media sosial..."):
+            sosmed_langsung = lacak_username(username_input.strip(), pakai_variasi=cek_variasi)
 
     if nama_input.strip() or username_input.strip():
-        with st.spinner("🌐 Menjalankan Google Dorking (Sosmed, Web, & Galeri Foto)..."):
+        with st.spinner("🌐 Menjalankan Google Dorking (Sosmed, Web, & Galeri)..."):
             try:
                 dork_sosmed, web_umum, galeri_gambar = jalankan_google_dorking(
                     nama_input.strip(), username_input.strip(), SERPER_KEY
@@ -63,27 +65,25 @@ if tombol_cari:
                 st.error(f"Error Dorking: {e}")
 
     if foto_upload:
-        with st.spinner("📸 Memindai foto di Google Lens..."):
+        with st.spinner("📸 Mengunggah & memindai foto di Google Lens..."):
             try:
-                url_foto = upload_gambar_sementara(foto_upload.getvalue(), foto_upload.name)
-                hasil_lens = cari_foto_serper(url_foto, SERPER_KEY)
+                url_foto_publik = upload_gambar_sementara(foto_upload.getvalue(), foto_upload.name)
+                hasil_lens = cari_foto_serper(url_foto_publik, SERPER_KEY)
             except Exception as e:
                 st.error(f"Error Pemindaian Foto: {e}")
 
-    # Kartu Metrik Ringkas
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Akun Username Cocok", f"{len(sosmed_langsung)} Platform")
+    m1.metric("Akun & Variasi Cocok", f"{len(sosmed_langsung)} Akun")
     m2.metric("Profil Terindeks Google", f"{len(dork_sosmed)} Link")
     m3.metric("Jejak Web & Berita", f"{len(web_umum)} Artikel")
     m4.metric("Kecocokan Foto (Lens)", f"{len(hasil_lens)} Sumber")
 
     st.divider()
 
-    # Tab Hasil Terstruktur
     tab1, tab2, tab3, tab4 = st.tabs([
         "📋 Laporan Analisis",
-        "📱 Akun Media Sosial",
-        "🖼️ Galeri & Reverse Image",
+        "📱 Akun & Variasi Sosmed",
+        "🖼️ Pencarian Visual & Yandex",
         "🌐 Jejak Web & Berita"
     ])
 
@@ -98,10 +98,10 @@ if tombol_cari:
             st.download_button("📥 Download Laporan OSINT (.md)", data=laporan_ai, file_name="laporan_osint.md", mime="text/markdown")
 
     with tab2:
-        st.subheader("1. Pengecekan Username Langsung (24 Platform)")
+        st.subheader("1. Pengecekan Langsung Username & Variasi")
         if sosmed_langsung:
             for s in sosmed_langsung:
-                st.markdown(f"✅ **{s['platform']}** — [{s['url']}]({s['url']})")
+                st.markdown(f"✅ **{s['platform']}** (`@{s['username']}`) — [{s['url']}]({s['url']})")
         else:
             st.info("Tidak ditemukan akun langsung atau username belum diisi.")
 
@@ -114,13 +114,25 @@ if tombol_cari:
 
     with tab3:
         if foto_upload:
-            st.image(foto_upload, caption="Foto Target", width=200)
+            col_f1, col_f2 = st.columns([1, 2])
+            with col_f1:
+                st.image(foto_upload, caption="Foto Target", use_container_width=True)
+            with col_f2:
+                st.subheader("🔍 Pencarian Wajah & Kemiripan Lanjutan")
+                st.write("Jika hasil Google Lens di bawah kurang akurat untuk wajah, klik tombol di bawah untuk langsung memindai foto ini lewat **Yandex Images** (gratis):")
+                if url_foto_publik:
+                    link_yandex = f"https://yandex.com{url_foto_publik}"
+                    st.link_button("🚀 Buka Pencarian Wajah di Yandex Images", link_yandex, type="primary")
+                else:
+                    st.link_button("🚀 Buka Yandex Images", "https://yandex.com")
+
+            st.divider()
             st.subheader("Hasil Reverse Image Search (Google Lens)")
             if hasil_lens:
                 for f in hasil_lens:
                     st.markdown(f"- **{f['judul']}** ({f['sumber']}) — [Buka Sumber]({f['link']})")
             else:
-                st.warning("Tidak ada kecocokan foto identik di web terbuka.")
+                st.info("Tidak ada kecocokan foto identik di Google Lens.")
 
         if galeri_gambar:
             st.subheader("Galeri Foto Terindeks Terkait Nama/Username")
