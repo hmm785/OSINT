@@ -1,27 +1,33 @@
+import os
+import base64
 import requests
 from groq import Groq
 
 def upload_gambar_sementara(file_bytes, nama_file):
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-    }
-    try:
-        res1 = requests.post("https://uguu.se" + "/upload", files={"files[]": (nama_file, file_bytes)}, headers=headers, timeout=15)
-        if res1.status_code == 200:
-            files = res1.json().get("files", [])
-            if files and files[0].get("url"):
-                return files[0]["url"]
-    except Exception:
-        pass
+    """Mengunggah foto sementara ke ImgBB (aman untuk server cloud) dan otomatis hapus dalam 10 menit."""
+    imgbb_key = os.environ.get("IMGBB_API_KEY", "").strip()
+    if not imgbb_key:
+        raise ValueError("IMGBB_API_KEY belum dipasang di menu Secrets Streamlit Cloud!")
 
-    try:
-        res2 = requests.post("https://catbox.moe" + "/user/api.php", data={"reqtype": "fileupload"}, files={"fileToUpload": (nama_file, file_bytes)}, headers=headers, timeout=15)
-        if res2.status_code == 200 and res2.text.strip().startswith("http"):
-            return res2.text.strip()
-    except Exception:
-        pass
+    url_imgbb = "https://" + "https://imgbb.com" + "/1/upload"
+    gambar_base64 = base64.b64encode(file_bytes).decode("utf-8")
 
-    raise ValueError("Server upload gambar sementara sedang sibuk. Coba beberapa detik lagi.")
+    res = requests.post(
+        url_imgbb,
+        data={
+            "key": imgbb_key,
+            "image": gambar_base64,
+            "expiration": 600  # Foto otomatis terhapus dari server setelah 10 menit demi privasi
+        },
+        timeout=20
+    )
+    if res.status_code == 200:
+        data = res.json()
+        url_publik = data.get("data", {}).get("url")
+        if url_publik:
+            return url_publik
+
+    raise ValueError(f"Gagal upload ke ImgBB (Kode {res.status_code}): {res.text[:150]}")
 
 def cari_foto_serper(image_url, serper_key):
     if not serper_key:
