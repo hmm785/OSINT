@@ -121,10 +121,11 @@ if tombol_cari:
                 st.subheader("🔍 Pencarian Wajah & Kemiripan Lanjutan")
                 st.write("Jika hasil Google Lens di bawah kurang akurat untuk wajah, klik tombol di bawah untuk langsung memindai foto ini lewat **Yandex Images** (gratis):")
                 if url_foto_publik:
-                    link_yandex = f"https://yandex.com{url_foto_publik}"
+                    link_yandex = "https://" + "https://yandex.com" + url_foto_publik
                     st.link_button("🚀 Buka Pencarian Wajah di Yandex Images", link_yandex, type="primary")
                 else:
-                    st.link_button("🚀 Buka Yandex Images", "https://yandex.com")
+                    st.link_button("🚀 Buka Yandex Images", "https://" + "https://yandex.com")
+
 
             st.divider()
             st.subheader("Hasil Reverse Image Search (Google Lens)")
