@@ -7,7 +7,7 @@ def upload_gambar_sementara(file_bytes, nama_file):
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
     
-    # Jalur 1: uguu.se (cepat & ramah server cloud)
+    # Jalur 1: uguu.se
     try:
         res1 = requests.post(
             "https://uguu.se",
@@ -23,7 +23,7 @@ def upload_gambar_sementara(file_bytes, nama_file):
     except Exception:
         pass
 
-    # Jalur 2: catbox.moe (endpoint lengkap /user/api.php)
+    # Jalur 2: catbox.moe
     try:
         res2 = requests.post(
             "https://catbox.moe",
@@ -48,7 +48,6 @@ def upload_gambar_sementara(file_bytes, nama_file):
         if res3.status_code == 200:
             url_mentah = res3.json().get("data", {}).get("url", "")
             if url_mentah:
-                # Ubah menjadi direct download URL agar bisa dibaca Google Lens
                 return url_mentah.replace("tmpfiles.org/", "tmpfiles.org/dl/")
     except Exception:
         pass
