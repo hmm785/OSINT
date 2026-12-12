@@ -1,21 +1,65 @@
-import os
 import requests
 from groq import Groq
 
 def upload_gambar_sementara(file_bytes, nama_file):
-    """Mengunggah foto sementara agar mendapat URL publik untuk dipindai Google Lens."""
-    res = requests.post(
-        "https://catbox.moe",
-        data={"reqtype": "fileupload"},
-        files={"fileToUpload": (nama_file, file_bytes)},
-        timeout=20
-    )
-    if res.status_code == 200 and res.text.startswith("http"):
-        return res.text.strip()
-    raise ValueError("Gagal mengunggah gambar sementara untuk pemindaian.")
+    """Mengunggah foto sementara ke 3 server cadangan agar mendapat URL publik untuk Google Lens."""
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    }
+    
+    # Jalur 1: uguu.se (cepat & ramah server cloud)
+    try:
+        res1 = requests.post(
+            "https://uguu.se",
+            files={"files[]": (nama_file, file_bytes)},
+            headers=headers,
+            timeout=15
+        )
+        if res1.status_code == 200:
+            data = res1.json()
+            files = data.get("files", [])
+            if files and files[0].get("url"):
+                return files[0]["url"]
+    except Exception:
+        pass
+
+    # Jalur 2: catbox.moe (endpoint lengkap /user/api.php)
+    try:
+        res2 = requests.post(
+            "https://catbox.moe",
+            data={"reqtype": "fileupload"},
+            files={"fileToUpload": (nama_file, file_bytes)},
+            headers=headers,
+            timeout=15
+        )
+        if res2.status_code == 200 and res2.text.strip().startswith("http"):
+            return res2.text.strip()
+    except Exception:
+        pass
+
+    # Jalur 3: tmpfiles.org
+    try:
+        res3 = requests.post(
+            "https://tmpfiles.org",
+            files={"file": (nama_file, file_bytes)},
+            headers=headers,
+            timeout=15
+        )
+        if res3.status_code == 200:
+            url_mentah = res3.json().get("data", {}).get("url", "")
+            if url_mentah:
+                # Ubah menjadi direct download URL agar bisa dibaca Google Lens
+                return url_mentah.replace("tmpfiles.org/", "tmpfiles.org/dl/")
+    except Exception:
+        pass
+
+    raise ValueError("Semua server hosting gambar sementara sedang sibuk. Coba beberapa detik lagi.")
 
 def cari_foto_serper(image_url, serper_key):
     """Mencari kecocokan foto di internet menggunakan Serper Google Lens API."""
+    if not serper_key:
+        raise ValueError("SERPER_API_KEY belum dipasang di menu Secrets Streamlit Cloud!")
+        
     res = requests.post(
         "https://serper.dev",
         headers={
@@ -30,7 +74,7 @@ def cari_foto_serper(image_url, serper_key):
     
     data = res.json()
     hasil_cocok = []
-    for item in data.get("organic", [])[:8]:
+    for item in data.get("organic", [])[:10]:
         hasil_cocok.append({
             "judul": item.get("title", "Tanpa Judul"),
             "link": item.get("link", ""),
@@ -40,6 +84,9 @@ def cari_foto_serper(image_url, serper_key):
 
 def cari_info_nama_serper(nama_lengkap, serper_key):
     """Mencari informasi publik tentang nama di Google Search via Serper."""
+    if not serper_key:
+        raise ValueError("SERPER_API_KEY belum dipasang di menu Secrets Streamlit Cloud!")
+        
     res = requests.post(
         "https://serper.dev",
         headers={
@@ -54,7 +101,7 @@ def cari_info_nama_serper(nama_lengkap, serper_key):
     
     data = res.json()
     hasil_web = []
-    for item in data.get("organic", [])[:8]:
+    for item in data.get("organic", [])[:10]:
         hasil_web.append({
             "judul": item.get("title", ""),
             "link": item.get("link", ""),
@@ -62,26 +109,37 @@ def cari_info_nama_serper(nama_lengkap, serper_key):
         })
     return hasil_web
 
-def rangkum_profil_publik(nama, daftar_web, daftar_sosmed, groq_key):
-    """Merangkum semua temuan publik menjadi laporan profil rapi."""
-    if not daftar_web and not daftar_sosmed:
+def rangkum_profil_publik(nama, daftar_web, daftar_sosmed, daftar_foto, groq_key):
+    """Merangkum semua temuan publik (web, sosmed, dan hasil lens) menjadi laporan profil rapi."""
+    if not groq_key:
+        return "GROQ_API_KEY belum dipasang di menu Secrets."
+    if not daftar_web and not daftar_sosmed and not daftar_foto:
         return "Tidak ditemukan cukup informasi publik untuk dirangkum."
 
     client = Groq(api_key=groq_key, timeout=15.0)
-    teks_data = f"Nama: {nama}\n\nAkun Sosmed Ditemukan:\n"
-    for s in daftar_sosmed:
-        teks_data += f"- {s['platform']}: {s['url']}\n"
+    teks_data = f"Target Pencarian: {nama or 'Pencarian Berdasarkan Foto'}\n\n"
     
-    teks_data += "\nHasil Pencarian Web Publik:\n"
-    for w in daftar_web:
-        teks_data += f"- {w['judul']} ({w['link']}): {w['cuplikan']}\n"
+    if daftar_sosmed:
+        teks_data += "Akun Sosmed Ditemukan:\n"
+        for s in daftar_sosmed:
+            teks_data += f"- {s['platform']}: {s['url']}\n"
+    
+    if daftar_foto:
+        teks_data += "\nKecocokan Foto di Web (Google Lens):\n"
+        for f in daftar_foto:
+            teks_data += f"- {f['judul']} ({f['sumber']}): {f['link']}\n"
+
+    if daftar_web:
+        teks_data += "\nHasil Pencarian Web Publik:\n"
+        for w in daftar_web:
+            teks_data += f"- {w['judul']} ({w['link']}): {w['cuplikan']}\n"
 
     prompt = f"""
-    Susun ringkasan profil publik berdasarkan data hasil pencarian terbuka (OSINT) berikut dalam Bahasa Indonesia.
+    Susun ringkasan jejak digital publik berdasarkan data hasil pencarian terbuka berikut dalam Bahasa Indonesia.
     Jangan mengarang fakta di luar data yang diberikan. Buat singkat, objektif, dan terstruktur dengan poin-poin:
-    - **Ringkasan Identitas Publik:**
+    - **Ringkasan Temuan Utama:**
     - **Jejak Media Sosial & Platform:**
-    - **Sorotan Informasi Web:**
+    - **Kemunculan Foto / Referensi Web:**
 
     Data:
     {teks_data[:12000]}
