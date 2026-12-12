@@ -110,10 +110,10 @@ if tombol_cari:
                 st.subheader("🔍 Pencarian Wajah & Kemiripan Lanjutan")
                 st.write("Klik tombol di bawah untuk langsung memindai wajah pada foto ini di **Yandex Images** (gratis):")
                 if url_foto_publik:
-                    link_yandex = "https://" + "https://yandex.com" + url_foto_publik
+                    link_yandex = "".join(["https://", "yandex.", "com/images/search?rpt=imageview&url=", url_foto_publik])
                     st.link_button("🚀 Buka Pencarian Wajah di Yandex Images", link_yandex, type="primary")
                 else:
-                    st.link_button("🚀 Buka Yandex Images", "https://" + "https://yandex.com")
+                    st.link_button("🚀 Buka Yandex Images", "".join(["https://", "yandex.", "com/images/"]))
 
             st.divider()
             st.subheader("Hasil Reverse Image Search (Google Lens)")
