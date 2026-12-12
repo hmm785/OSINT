@@ -68,14 +68,13 @@ if tombol_cari:
 
     st.divider()
 
-    if nama_input.strip() or hasil_sosmed or hasil_foto:
-        st.subheader("📋 Ringkasan Jejak Publik")
-        with st.container(border=True):
-            with st.spinner("Menyusun laporan profil..."):
-                ringkasan = rangkum_profil_publik(
-                    nama_input or username_input, hasil_web, hasil_sosmed, hasil_foto, GROQ_KEY
-                )
-            st.markdown(ringkasan)
+    if nama_input.strip() or username_input.strip():
+        with st.spinner("Mencari profil terindeks di media sosial..."):
+            try:
+                hasil_web = cari_info_nama_serper(nama_input.strip(), SERPER_KEY, username_input.strip())
+            except Exception as e:
+                st.error(f"Gagal mencari profil: {e}")
+
 
     if hasil_sosmed:
         st.subheader(f"🌐 Akun Media Sosial Ditemukan ({len(hasil_sosmed)})")
