@@ -4,7 +4,6 @@ import requests
 from groq import Groq
 
 def upload_gambar_sementara(file_bytes, nama_file):
-    """Mengunggah foto sementara ke ImgBB (aman untuk server cloud) dan otomatis hapus dalam 10 menit."""
     imgbb_key = os.environ.get("IMGBB_API_KEY", "").strip()
     if not imgbb_key:
         raise ValueError("IMGBB_API_KEY belum dipasang di menu Secrets Streamlit Cloud!")
@@ -14,16 +13,11 @@ def upload_gambar_sementara(file_bytes, nama_file):
 
     res = requests.post(
         url_imgbb,
-        data={
-            "key": imgbb_key,
-            "image": gambar_base64,
-            "expiration": 600  # Foto otomatis terhapus dari server setelah 10 menit demi privasi
-        },
+        data={"key": imgbb_key, "image": gambar_base64, "expiration": 600},
         timeout=20
     )
     if res.status_code == 200:
-        data = res.json()
-        url_publik = data.get("data", {}).get("url")
+        url_publik = res.json().get("data", {}).get("url")
         if url_publik:
             return url_publik
 
@@ -32,7 +26,7 @@ def upload_gambar_sementara(file_bytes, nama_file):
 def cari_foto_serper(image_url, serper_key):
     if not serper_key:
         raise ValueError("SERPER_API_KEY belum dipasang di Secrets!")
-    url_lens = "https://" + "google." + "serper.dev/lens"
+    url_lens = "".join(["https://", "google.", "serper.", "dev/lens"])
     res = requests.post(url_lens, headers={"X-API-KEY": serper_key, "Content-Type": "application/json"}, json={"url": image_url}, timeout=15)
     if res.status_code != 200:
         return []
@@ -42,27 +36,30 @@ def cari_foto_serper(image_url, serper_key):
     ]
 
 def jalankan_google_dorking(nama, username, serper_key):
-    """Menjalankan 3 kategori Google Dorking sekaligus: Sosmed, Web Umum/Berita, dan Gambar Profil."""
     if not serper_key:
         raise ValueError("SERPER_API_KEY belum dipasang di Secrets!")
 
-    url_search = "https://" + "google." + "serper.dev/search"
-    url_images = "https://" + "google." + "serper.dev/images"
+    url_search = "".join(["https://", "google.", "serper.", "dev/search"])
+    url_images = "".join(["https://", "google.", "serper.", "dev/images"])
     headers = {"X-API-KEY": serper_key, "Content-Type": "application/json"}
 
-    kata_kunci = f'"{nama}"' if nama else f'"{username}"'
-    if nama and username:
-        kata_kunci = f'("{nama}" OR "{username}")'
+    # Bangun query spesifik menargetkan struktur URL profil IG & TikTok tanpa https://
+    daftar_query = []
+    if username:
+        u_bersih = username.replace("@", "").strip()
+        daftar_query.append(f'site:https://tiktok.com@{u_bersih} OR site:https://instagram.com{u_bersih} OR "{u_bersih}"')
+    if nama:
+        daftar_query.append(f'"{nama}" (site:tiktok.com OR site:instagram.com OR site:linkedin.com OR site:x.com)')
 
-    # 1. Dork Khusus Media Sosial
-    q_sosmed = f'{kata_kunci} (site:tiktok.com OR site:instagram.com OR site:linkedin.com OR site:facebook.com OR site:x.com OR site:youtube.com)'
+    q_sosmed = " OR ".join(daftar_query)
     res_sosmed = requests.post(url_search, headers=headers, json={"q": q_sosmed, "gl": "id", "hl": "id"}, timeout=15)
     hasil_dork_sosmed = [
         {"judul": i.get("title", ""), "link": i.get("link", ""), "cuplikan": i.get("snippet", "")}
         for i in (res_sosmed.json().get("organic", [])[:10] if res_sosmed.status_code == 200 else [])
     ]
 
-    # 2. Dork Berita, Portofolio & Dokumen Publik
+    # Pencarian web umum & berita
+    kata_kunci = f'"{nama}"' if nama else f'"{username}"'
     q_web = f'{kata_kunci} -site:tiktok.com -site:instagram.com'
     res_web = requests.post(url_search, headers=headers, json={"q": q_web, "gl": "id", "hl": "id"}, timeout=15)
     hasil_web = [
@@ -70,8 +67,8 @@ def jalankan_google_dorking(nama, username, serper_key):
         for i in (res_web.json().get("organic", [])[:8] if res_web.status_code == 200 else [])
     ]
 
-    # 3. Pencarian Galeri Foto Publik Terindeks
-    res_img = requests.post(url_images, headers=headers, json={"q": f'{kata_kunci} profile OR tiktok OR instagram', "gl": "id"}, timeout=15)
+    # Pencarian galeri foto profil terindeks
+    res_img = requests.post(url_images, headers=headers, json={"q": f'{kata_kunci} tiktok OR instagram', "gl": "id"}, timeout=15)
     hasil_gambar = [
         {"judul": i.get("title", ""), "link": i.get("link", ""), "img": i.get("imageUrl", "")}
         for i in (res_img.json().get("images", [])[:6] if res_img.status_code == 200 else [])
